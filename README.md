@@ -108,10 +108,10 @@ const scan = await scanWarningPlaylists(['<link>', '<link>'], credentials)
 console.log(scan.report.flagged, 'of', scan.report.scanned, 'flagged')
 ```
 
-The package is not published to npm yet. Install it from GitHub:
+Install it from npm:
 
 ```bash
-npm install github:chrisschouk/spotcheck-oss
+npm install @totalaudiopromo/spotcheck
 ```
 
 Bad links, missing playlists and Spotify-owned playlists throw a `CheckError` with a `code` (`invalid_url`, `not_found`, `spotify_owned`, `unverifiable`, `spotify_unavailable`). Missing credentials throw a `SpotifyConfigError`.
