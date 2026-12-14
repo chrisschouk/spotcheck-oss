@@ -20,4 +20,4 @@ Public MIT package `@totalaudiopromo/spotcheck` (TypeScript, ESM, Node >=22, npm
 - Stream-farm signals are reported only; they must not change the score until calibrated.
 - Jev can only raise a score to a floor (25 or 50), never lower it, and does nothing under 1,000 followers. It is off unless the user sets their own key.
 - Copy rule: a high score means "shows bot-farm patterns", never "is a bot farm" or "Spotify flagged it".
-- Release: bump `package.json` `version`, merge, push a matching `v` tag; trusted publishing needs no token. Bump `server.json` `version` (and its `packages[].version`) whenever it changes. Releasing is outward-facing: only on request.
+- Release: bump `package.json` `version`, merge, push a matching `v` tag; trusted publishing needs no token. Bump `server.json` `version` whenever the entry changes; set its `packages[].version` only to a version already on npm. Releasing is outward-facing: only on request.
