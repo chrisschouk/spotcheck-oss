@@ -1,6 +1,8 @@
 ---
 name: release-spotcheck
-description: Publish a new version of @totalaudiopromo/spotcheck to npm and, if server.json changed, to the MCP registry. Outward-facing: runs only when someone types /release-spotcheck.
+description: >-
+  Publish a new version of @totalaudiopromo/spotcheck to npm and, if server.json changed, to the
+  MCP registry. Outward-facing, so it runs only when someone types /release-spotcheck.
 disable-model-invocation: true
 ---
 
