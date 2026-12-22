@@ -15,6 +15,7 @@ Limits worth knowing:
 
 - Spotify-owned editorial and algorithmic playlists (Today's Top Hits, New Music Friday, Discover Weekly) cannot be scored. Spotify does not release them to outside tools. SpotCheck says so rather than blaming your link.
 - Private and deleted playlists cannot be read.
+- Some Spotify developer apps, mainly those created since February 2026, no longer receive track popularity and other fields the score needs. SpotCheck then says it has no score, and never reports a playlist it could not read as clean.
 - It samples the first 100 tracks of a playlist.
 - Without stored follower history, it scores the playlist as it is today. Spike and drop signals need a follower series, which you can pass in through the library.
 
@@ -36,7 +37,7 @@ For Firefox, open `about:debugging`, choose Load Temporary Add-on and select `ex
 
 ## Install
 
-Node 22 or later. You also need a Spotify developer app, which is free: create one at [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard) and copy its client ID and client secret. SpotCheck uses the client credentials flow, so it never asks you to sign in to Spotify.
+Node 22 or later. You also need a Spotify developer app: create one at [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard) and copy its client ID and client secret. Spotify asks for a [Premium account](https://developer.spotify.com/blog/2026-02-06-update-on-developer-access-and-platform-security) to create one. SpotCheck uses the client credentials flow, so it never asks you to sign in to Spotify.
 
 ```bash
 export SPOTIFY_CLIENT_ID=your-client-id
@@ -46,7 +47,7 @@ export SPOTIFY_CLIENT_SECRET=your-client-secret
 ## Command line
 
 ```bash
-npx github:chrisschouk/spotcheck-oss https://open.spotify.com/playlist/1PmwMQY86pJuAm7veFt3u2
+npx @totalaudiopromo/spotcheck https://open.spotify.com/playlist/1PmwMQY86pJuAm7veFt3u2
 ```
 
 A bare playlist id works too. Add `--json` for the full report as JSON.
@@ -54,7 +55,7 @@ A bare playlist id works too. Add `--json` for the full report as JSON.
 To score several playlists from a warning:
 
 ```bash
-npx github:chrisschouk/spotcheck-oss scan 1PmwMQY86pJuAm7veFt3u2 <another-link> <another-link>
+npx @totalaudiopromo/spotcheck scan 1PmwMQY86pJuAm7veFt3u2 <another-link> <another-link>
 ```
 
 Or pipe a list of links in with `scan -`.
@@ -69,7 +70,7 @@ Claude Code:
 claude mcp add spotcheck \
   -e SPOTIFY_CLIENT_ID=your-client-id \
   -e SPOTIFY_CLIENT_SECRET=your-client-secret \
-  -- npx -y github:chrisschouk/spotcheck-oss mcp
+  -- npx -y @totalaudiopromo/spotcheck mcp
 ```
 
 Claude Desktop (`claude_desktop_config.json`), or any client that takes the same format:
@@ -79,7 +80,7 @@ Claude Desktop (`claude_desktop_config.json`), or any client that takes the same
   "mcpServers": {
     "spotcheck": {
       "command": "npx",
-      "args": ["-y", "github:chrisschouk/spotcheck-oss", "mcp"],
+      "args": ["-y", "@totalaudiopromo/spotcheck", "mcp"],
       "env": {
         "SPOTIFY_CLIENT_ID": "your-client-id",
         "SPOTIFY_CLIENT_SECRET": "your-client-secret"
@@ -114,7 +115,7 @@ Install it from npm:
 npm install @totalaudiopromo/spotcheck
 ```
 
-Bad links, missing playlists and Spotify-owned playlists throw a `CheckError` with a `code` (`invalid_url`, `not_found`, `spotify_owned`, `unverifiable`, `spotify_unavailable`). Missing credentials throw a `SpotifyConfigError`.
+Bad links, missing playlists and Spotify-owned playlists throw a `CheckError` with a `code` (`invalid_url`, `not_found`, `spotify_owned`, `unverifiable`, `no_data`, `spotify_unavailable`). Missing credentials throw a `SpotifyConfigError`.
 
 ## How scoring works
 

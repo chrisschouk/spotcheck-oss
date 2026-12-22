@@ -121,6 +121,37 @@ describe('checkPlaylist', () => {
     await expect(checkPlaylist(EXAMPLE, CREDS)).rejects.toMatchObject({ code: 'spotify_unavailable' })
   })
 
+  it.each([
+    ['the track list is renamed or missing', { tracks: undefined, items: { total: 300 } }],
+    ['the follower count is missing', { followers: undefined }],
+    [
+      'popularity is left off every track',
+      { tracks: { total: 300, items: [{ is_local: false, track: { type: 'track', artists: [{ id: 'a' }] } }] } },
+    ],
+  ])('refuses to score when %s, rather than calling it clean', async (_, overrides) => {
+    installFetch({ playlist: id => json(playlistBody(id, overrides)) })
+    await expect(checkPlaylist(EXAMPLE, CREDS)).rejects.toMatchObject({ code: 'no_data' })
+    await expect(scanWarningPlaylists(EXAMPLE, CREDS)).rejects.toMatchObject({ code: 'no_data' })
+  })
+
+  it('still scores an empty playlist and one with only local files', async () => {
+    const localOnly = { total: 1, items: [{ is_local: true, track: { type: 'track' } }] }
+    for (const tracks of [{ total: 0, items: [] }, localOnly]) {
+      installFetch({ playlist: id => json(playlistBody(id, { tracks })) })
+      await expect(checkPlaylist(EXAMPLE, CREDS)).resolves.toMatchObject({ playlist: { tracks: tracks.total } })
+    }
+  })
+
+  it('does not tell a clean playlist that it shows bot-farm patterns', async () => {
+    const clean = { followers: { total: 812 }, description: 'New indie from Leeds, updated weekly' }
+    installFetch({ playlist: id => json(playlistBody(id, clean)) })
+    const report = await checkPlaylist(EXAMPLE, CREDS)
+    expect(report.score).toBe(0)
+    const text = formatCheck(report)
+    expect(text).not.toContain('shows bot-farm patterns')
+    expect(text).toContain('not proof that the playlist is real')
+  })
+
   it('formats a report that says what the score shows and does not claim a cause', async () => {
     installFetch({})
     const text = formatCheck(await checkPlaylist(EXAMPLE, CREDS))

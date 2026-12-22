@@ -42,6 +42,17 @@ export class SpotifyApiError extends Error {
   }
 }
 
+/**
+ * Spotify answered, but without the fields the score is built from. Scoring
+ * the gaps as zeroes would report "no red flags" for a playlist nobody read.
+ */
+export class SpotifyDataError extends Error {
+  constructor() {
+    super(PLAYLIST_NO_DATA_MESSAGE)
+    this.name = 'SpotifyDataError'
+  }
+}
+
 export type PlaylistFull = {
   id: string
   name: string | null
@@ -75,8 +86,7 @@ function trackItems(items: unknown): TrackItem[] {
   if (!Array.isArray(items)) return []
   return (items as Array<PlaylistItem | null>).flatMap(item => {
     const popularity = item?.track?.popularity
-    const playable = item?.is_local !== true && item?.track?.type === 'track'
-    if (!playable || typeof popularity !== 'number') return []
+    if (!isPlayableTrack(item) || typeof popularity !== 'number') return []
     const artistId = item?.track?.artists?.[0]?.id
     return [{
       popularity,
@@ -84,6 +94,25 @@ function trackItems(items: unknown): TrackItem[] {
       addedAt: typeof item?.added_at === 'string' ? item.added_at : null,
     }]
   })
+}
+
+function isPlayableTrack(item: PlaylistItem | null): boolean {
+  return item?.is_local !== true && item?.track?.type === 'track'
+}
+
+/** True when tracks came back but Spotify left the popularity off every one. */
+function popularityWithheld(items: unknown): boolean {
+  if (!Array.isArray(items)) return false
+  const playable = (items as Array<PlaylistItem | null>).filter(isPlayableTrack)
+  return playable.length > 0 && playable.every(item => typeof item?.track?.popularity !== 'number')
+}
+
+function hasScoringData(data: any): boolean {
+  return (
+    typeof data?.followers?.total === 'number' &&
+    typeof data?.tracks?.total === 'number' &&
+    !popularityWithheld(data.tracks.items)
+  )
 }
 
 const ARTISTS_PER_REQUEST = 50
@@ -113,7 +142,8 @@ export async function fetchArtistFollowers(ids: string[], token: string): Promis
 /**
  * Fetch the public playlist fields the scorer needs. Throws
  * SpotifyApiError (carrying the upstream status, e.g. 404 for a private/
- * deleted playlist) so a caller can map it to a clear message.
+ * deleted playlist) so a caller can map it to a clear message, and
+ * SpotifyDataError when the reply lacks the fields the score needs.
  */
 export async function fetchPlaylist(
   playlistId: string,
@@ -128,7 +158,9 @@ export async function fetchPlaylist(
   if (!response.ok) {
     throw new SpotifyApiError(response.status, await response.text())
   }
-  return toPlaylistFull(await response.json(), playlistId)
+  const data = await response.json()
+  if (!hasScoringData(data)) throw new SpotifyDataError()
+  return toPlaylistFull(data, playlistId)
 }
 
 function toPlaylistFull(data: any, playlistId: string): PlaylistFull {
@@ -216,6 +248,11 @@ export async function lookupPlaylistOwnerFromPublicPage(
 
 /** Wording for a 404 on a playlist that is private or deleted. */
 export const PLAYLIST_NOT_FOUND_MESSAGE = 'Playlist not found. It may be private or deleted.'
+
+/** Wording for a reply that lacks the fields the score is built from. */
+export const PLAYLIST_NO_DATA_MESSAGE =
+  "Spotify didn't send the follower, track or popularity data the score needs, so there is no score for " +
+  'this playlist. Some Spotify developer apps, mainly newer ones, no longer receive those fields.'
 
 /** Shared wording for a 404 confirmed as Spotify's own generated playlist. */
 export const SPOTIFY_GENERATED_PLAYLIST_MESSAGE =
