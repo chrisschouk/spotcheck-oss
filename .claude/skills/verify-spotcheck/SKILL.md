@@ -26,7 +26,7 @@ git status --short -- dist
 ## 2. CLI, offline
 
 ```bash
-node dist/cli.js --version        # 0.1.1 (the package.json version), exit 0
+node dist/cli.js --version        # 0.1.2 (the package.json version), exit 0
 node dist/cli.js --help           # usage for check, scan and mcp, exit 0
 env -u SPOTIFY_CLIENT_ID -u SPOTIFY_CLIENT_SECRET node dist/cli.js 37i9dQZF1DXcBWIGoYBM5M
 # Spotify credentials missing. Set SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET ... exit 1
@@ -38,7 +38,7 @@ env -u SPOTIFY_CLIENT_ID -u SPOTIFY_CLIENT_SECRET node dist/cli.js 37i9dQZF1DXcB
 
 ```bash
 node .claude/skills/verify-spotcheck/scripts/mcp-probe.mjs
-# server {"name":"spotcheck","version":"0.1.1"}
+# server {"name":"spotcheck","version":"0.1.2"}
 # tools check_playlist,scan_warning_playlists
 ```
 
