@@ -12,6 +12,9 @@ Public MIT package `@totalaudiopromo/spotcheck` (TypeScript, ESM, Node >=22, npm
 - `src/bot-scorer.ts`: signal thresholds and points. `src/check.ts` single check, `src/warning-scan.ts` batch scan (up to 50), `src/stream-farm-signals.ts` reported-only signals, `src/jev.ts` optional TypeSafe floor, `src/spotify.ts` API client.
 - `test/`: one suite per module; `test/bot-scorer-corpus.ts` is the labelled corpus that pins thresholds.
 - `extension/`: Chrome/Firefox/Safari extension with its own package.json and tests.
+- `skills/`: public agent skills, installed with `npx skills add` or as a Claude Code plugin (`.claude-plugin/`). `.claude/skills/` is for working on this repo.
+- `examples/`: sample reports with made-up playlists. `node examples/generate.mjs` rewrites them from `dist/`; CI fails if they are stale. Never use a real playlist as a bad example.
+- `.github/assets/`: README images. The card shows the same figures as `examples/check-high.txt`; change both together.
 - `server.json`: MCP registry entry. `.github/workflows/publish.yml` (npm, on `v*` tags), `registry.yml` (MCP registry, on `server.json` change to main).
 
 ## Gotchas

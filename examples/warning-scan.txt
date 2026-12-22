@@ -1,0 +1,15 @@
+SAMPLE: every playlist below is made up. The scoring is real.
+
+Scanned 3 playlists, 2 showing bot-farm patterns.
+
+60/100 High  Sample Chill Vibes by Example Curator A (80,000 followers)
+    Followers don't seem to listen
+    https://open.spotify.com/playlist/made-up-1
+25/100 Medium  Sample Indie Finds by Example Curator B (12,480 followers)
+    Followers don't seem to listen
+    https://open.spotify.com/playlist/made-up-2
+0/100 Low  Sample DIY Radio by Example Curator C (3,412 followers)
+    No red flags detected
+    https://open.spotify.com/playlist/made-up-3
+
+Scores come from public data only. They do not say why a distributor flagged anything.

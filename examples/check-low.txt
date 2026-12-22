@@ -1,0 +1,11 @@
+SAMPLE: every playlist below is made up. The scoring is real.
+
+Sample DIY Radio by Example Curator C
+https://open.spotify.com/playlist/made-up-3
+3,412 followers, 88 tracks
+
+Risk: Low (0/100)
+
+- No red flags detected: None of the automated signals fired. Worth pitching, but always cross-check the curator.
+
+A low score means few or none of these signals fired. It is not proof that the playlist is real. It does not say why anything was flagged, and it cannot see inside Spotify.

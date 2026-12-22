@@ -1,0 +1,11 @@
+{
+  "name": "spotcheck",
+  "description": "Agent skills for artists dealing with fake Spotify streams: streaming warning triage, playlist verdict, red flags and curator pitch check.",
+  "version": "0.3.0",
+  "author": {
+    "name": "Chris Schofield"
+  },
+  "homepage": "https://spotcheck.cc",
+  "repository": "https://github.com/chrisschouk/spotcheck-oss",
+  "license": "MIT"
+}

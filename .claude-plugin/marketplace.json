@@ -1,0 +1,13 @@
+{
+  "name": "spotcheck",
+  "owner": {
+    "name": "Chris Schofield"
+  },
+  "plugins": [
+    {
+      "name": "spotcheck",
+      "source": "./",
+      "description": "Artificial streaming warning triage and Spotify playlist vetting, from SpotCheck."
+    }
+  ]
+}

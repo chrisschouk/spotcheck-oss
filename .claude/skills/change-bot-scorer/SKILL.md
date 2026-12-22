@@ -1,6 +1,8 @@
 ---
 name: change-bot-scorer
 description: Change a bot-farm signal, threshold or point value in spotcheck-oss without leaving the README table, corpus, metrics report and dist out of step. Use whenever you edit src/bot-scorer.ts constants or rules, add or remove a signal, or change a score band.
+metadata:
+  internal: true
 ---
 
 # Change the bot scorer

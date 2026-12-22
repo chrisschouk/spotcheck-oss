@@ -1,0 +1,15 @@
+SAMPLE: every playlist below is made up. The scoring is real.
+
+Hi Example Distributor team,
+
+Thanks for letting me know about the artificial streaming flag on Example Track. I haven't bought streams or used any service that guarantees streams.
+
+I've checked the playlists my music is on with SpotCheck, which scores public playlist data for signs of bot activity. These show warning signs:
+
+- Sample Chill Vibes by Example Curator A, risk 60/100 (Followers don't seem to listen): https://open.spotify.com/playlist/made-up-1
+- Sample Indie Finds by Example Curator B, risk 25/100 (Followers don't seem to listen): https://open.spotify.com/playlist/made-up-2
+
+I'm contacting these curators to ask for my music to be removed. If you can tell me which playlist or source Spotify flagged, I'll deal with it directly.
+
+Thanks,
+Example Artist
