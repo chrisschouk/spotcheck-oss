@@ -11,7 +11,17 @@ const SKIP_WORDS: Record<SkipReason, string> = {
   duplicate: 'listed more than once',
   spotify_owned: "Spotify's own playlist, which outside tools cannot read",
   not_found: 'not found, it may be private or deleted',
+  no_data: 'Spotify did not send the data the score needs',
   error: 'Spotify did not answer, try again',
+}
+
+const LIMITS = 'It does not say why anything was flagged, and it cannot see inside Spotify.'
+
+/** The closing line follows the score, so a clean result is never told it shows patterns. */
+const CLOSING: Record<CheckReport['level'], string> = {
+  low: `A low score means few or none of these signals fired. It is not proof that the playlist is real. ${LIMITS}`,
+  medium: `This shows some bot-farm patterns in public data. ${LIMITS}`,
+  high: `This shows bot-farm patterns in public data. ${LIMITS}`,
 }
 
 function streamFarmLine(signals: StreamFarmSignals): string {
@@ -37,7 +47,7 @@ export function formatCheck(report: CheckReport): string {
   if (report.streamFarm) lines.push('', streamFarmLine(report.streamFarm))
   lines.push(
     '',
-    'This shows bot-farm patterns in public data. It does not say why anything was flagged, and it cannot see inside Spotify.',
+    CLOSING[report.level],
   )
   return lines.join('\n')
 }
@@ -67,6 +77,6 @@ export function formatScan(scan: ScanReport): string {
     lines.push('', 'Stream-farm signals (measured, not scored):')
     for (const { row, s } of signalled) lines.push(`- ${row.name}: ${streamFarmLine(s).replace(/^Stream-farm signals \(measured, not scored\): /, '')}`)
   }
-  lines.push('', 'This shows bot-farm patterns in public data. It does not say why a distributor flagged anything.')
+  lines.push('', 'Scores come from public data only. They do not say why a distributor flagged anything.')
   return lines.join('\n')
 }

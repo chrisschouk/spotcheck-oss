@@ -46,14 +46,15 @@ export type ScanReport = {
     /** Valid, distinct links past the 50 playlist cap that were left out. */
     overCap: number;
 };
-export type CheckErrorCode = 'invalid_url' | 'not_found' | 'spotify_owned' | 'unverifiable' | 'spotify_unavailable';
+export type CheckErrorCode = 'invalid_url' | 'not_found' | 'spotify_owned' | 'unverifiable' | 'no_data' | 'spotify_unavailable';
 export declare class CheckError extends Error {
     code: CheckErrorCode;
     constructor(code: CheckErrorCode, message: string);
 }
 /**
  * Check one playlist. Throws CheckError for a bad link, a playlist Spotify does
- * not return, a Spotify-owned playlist, or an unreachable Spotify, and
+ * not return, a Spotify-owned playlist, a reply without the data the score
+ * needs, or an unreachable Spotify, and
  * SpotifyConfigError when no credentials are supplied.
  */
 export declare function checkPlaylist(urlOrId: string, options?: CheckOptions): Promise<CheckReport>;

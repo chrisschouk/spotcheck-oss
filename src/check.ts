@@ -15,10 +15,12 @@ import {
   getClientCredentialsToken,
   isSpotifyGeneratedPlaylistId,
   lookupPlaylistOwnerFromPublicPage,
+  PLAYLIST_NO_DATA_MESSAGE,
   PLAYLIST_NOT_FOUND_MESSAGE,
   PLAYLIST_UNVERIFIABLE_MESSAGE,
   SPOTIFY_GENERATED_PLAYLIST_MESSAGE,
   SpotifyApiError,
+  SpotifyDataError,
   type PlaylistFull,
   type SpotifyCredentials,
 } from './spotify.js'
@@ -73,7 +75,7 @@ export type ScanReport = {
   overCap: number
 }
 
-export type CheckErrorCode = 'invalid_url' | 'not_found' | 'spotify_owned' | 'unverifiable' | 'spotify_unavailable'
+export type CheckErrorCode = 'invalid_url' | 'not_found' | 'spotify_owned' | 'unverifiable' | 'no_data' | 'spotify_unavailable'
 
 export class CheckError extends Error {
   code: CheckErrorCode
@@ -144,7 +146,8 @@ async function measureStreamFarm(playlists: PlaylistFull[], token: string): Prom
 
 /**
  * Check one playlist. Throws CheckError for a bad link, a playlist Spotify does
- * not return, a Spotify-owned playlist, or an unreachable Spotify, and
+ * not return, a Spotify-owned playlist, a reply without the data the score
+ * needs, or an unreachable Spotify, and
  * SpotifyConfigError when no credentials are supplied.
  */
 export async function checkPlaylist(urlOrId: string, options: CheckOptions = {}): Promise<CheckReport> {
@@ -162,6 +165,7 @@ export async function checkPlaylist(urlOrId: string, options: CheckOptions = {})
       if (reason === 'unverifiable') throw new CheckError('unverifiable', PLAYLIST_UNVERIFIABLE_MESSAGE)
       throw new CheckError('not_found', PLAYLIST_NOT_FOUND_MESSAGE)
     }
+    if (error instanceof SpotifyDataError) throw new CheckError('no_data', error.message)
     throw new CheckError('spotify_unavailable', "Spotify isn't answering right now. Try again in a few minutes.")
   }
 
@@ -187,7 +191,7 @@ async function fetchOne(playlistId: string, token: string): Promise<Fetched> {
   try {
     return { ok: true, playlist: { ...(await fetchPlaylist(playlistId, token)), id: playlistId } }
   } catch (error) {
-    let why: SkipReason = 'error'
+    let why: SkipReason = error instanceof SpotifyDataError ? 'no_data' : 'error'
     if (error instanceof SpotifyApiError && error.status === 404) {
       const reason = await notFoundReason(playlistId)
       why = reason === 'spotify_owned' ? 'spotify_owned' : 'not_found'
@@ -226,6 +230,9 @@ export async function scanWarningPlaylists(input: string | string[], options: Sc
 
   const { access_token: token } = await getClientCredentialsToken(options)
   const fetched = await mapWithConcurrency(parsed.ids, FETCH_CONCURRENCY, id => fetchOne(id, token))
+  if (fetched.every(f => !f.ok && f.row.why === 'no_data')) {
+    throw new CheckError('no_data', PLAYLIST_NO_DATA_MESSAGE)
+  }
   if (fetched.every(f => !f.ok && f.row.why === 'error')) {
     throw new CheckError('spotify_unavailable', "Spotify isn't answering right now. Try again in a few minutes.")
   }

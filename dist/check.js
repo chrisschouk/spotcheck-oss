@@ -5,7 +5,7 @@
  * objects. The command line tool and the MCP server are thin wrappers.
  */
 import { scoreInputFor, scorePlaylist } from './playlist-verdict.js';
-import { extractPlaylistId, fetchArtistFollowers, fetchPlaylist, getClientCredentialsToken, isSpotifyGeneratedPlaylistId, lookupPlaylistOwnerFromPublicPage, PLAYLIST_NOT_FOUND_MESSAGE, PLAYLIST_UNVERIFIABLE_MESSAGE, SPOTIFY_GENERATED_PLAYLIST_MESSAGE, SpotifyApiError, } from './spotify.js';
+import { extractPlaylistId, fetchArtistFollowers, fetchPlaylist, getClientCredentialsToken, isSpotifyGeneratedPlaylistId, lookupPlaylistOwnerFromPublicPage, PLAYLIST_NO_DATA_MESSAGE, PLAYLIST_NOT_FOUND_MESSAGE, PLAYLIST_UNVERIFIABLE_MESSAGE, SPOTIFY_GENERATED_PLAYLIST_MESSAGE, SpotifyApiError, SpotifyDataError, } from './spotify.js';
 import { streamFarmSignals } from './stream-farm-signals.js';
 import { buildReport, parseScanInput, reasonFor, } from './warning-scan.js';
 export class CheckError extends Error {
@@ -74,7 +74,8 @@ async function measureStreamFarm(playlists, token) {
 }
 /**
  * Check one playlist. Throws CheckError for a bad link, a playlist Spotify does
- * not return, a Spotify-owned playlist, or an unreachable Spotify, and
+ * not return, a Spotify-owned playlist, a reply without the data the score
+ * needs, or an unreachable Spotify, and
  * SpotifyConfigError when no credentials are supplied.
  */
 export async function checkPlaylist(urlOrId, options = {}) {
@@ -95,6 +96,8 @@ export async function checkPlaylist(urlOrId, options = {}) {
                 throw new CheckError('unverifiable', PLAYLIST_UNVERIFIABLE_MESSAGE);
             throw new CheckError('not_found', PLAYLIST_NOT_FOUND_MESSAGE);
         }
+        if (error instanceof SpotifyDataError)
+            throw new CheckError('no_data', error.message);
         throw new CheckError('spotify_unavailable', "Spotify isn't answering right now. Try again in a few minutes.");
     }
     const jevOptions = { apiKey: options.jevApiKey };
@@ -117,7 +120,7 @@ async function fetchOne(playlistId, token) {
         return { ok: true, playlist: { ...(await fetchPlaylist(playlistId, token)), id: playlistId } };
     }
     catch (error) {
-        let why = 'error';
+        let why = error instanceof SpotifyDataError ? 'no_data' : 'error';
         if (error instanceof SpotifyApiError && error.status === 404) {
             const reason = await notFoundReason(playlistId);
             why = reason === 'spotify_owned' ? 'spotify_owned' : 'not_found';
@@ -153,6 +156,9 @@ export async function scanWarningPlaylists(input, options = {}) {
     }
     const { access_token: token } = await getClientCredentialsToken(options);
     const fetched = await mapWithConcurrency(parsed.ids, FETCH_CONCURRENCY, id => fetchOne(id, token));
+    if (fetched.every(f => !f.ok && f.row.why === 'no_data')) {
+        throw new CheckError('no_data', PLAYLIST_NO_DATA_MESSAGE);
+    }
     if (fetched.every(f => !f.ok && f.row.why === 'error')) {
         throw new CheckError('spotify_unavailable', "Spotify isn't answering right now. Try again in a few minutes.");
     }

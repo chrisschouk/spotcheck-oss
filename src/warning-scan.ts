@@ -12,7 +12,7 @@ import type { ScoreFactor, ScoreLevel } from './bot-scorer.js'
 
 export const MAX_SCAN_LINKS = 50
 
-export type SkipReason = 'invalid' | 'duplicate' | 'spotify_owned' | 'not_found' | 'error'
+export type SkipReason = 'invalid' | 'duplicate' | 'spotify_owned' | 'not_found' | 'no_data' | 'error'
 
 export type ScoredRow = {
   kind: 'scored'
