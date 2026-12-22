@@ -1,6 +1,6 @@
 {
   "name": "@totalaudiopromo/spotcheck",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Check a Spotify playlist for bot-farm patterns using public data. Library, command line tool and local MCP server.",
   "license": "MIT",
   "author": "Total Audio Promo Ltd",
