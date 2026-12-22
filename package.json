@@ -3,7 +3,7 @@
   "version": "0.1.2",
   "description": "Check a Spotify playlist for bot-farm patterns using public data. Library, command line tool and local MCP server.",
   "license": "MIT",
-  "author": "Total Audio Promo Ltd",
+  "author": "Chris Schofield, trading as Total Audio Promo",
   "homepage": "https://github.com/chrisschouk/spotcheck-oss#readme",
   "repository": {
     "type": "git",

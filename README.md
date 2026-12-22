@@ -299,4 +299,4 @@ workflow whenever `server.json` changes on `main`. Bump its `version` with each 
 
 ## Licence
 
-MIT. Copyright Total Audio Promo Ltd. The SpotCheck name and logo are not covered: see [TRADEMARK.md](TRADEMARK.md).
+MIT. Copyright Chris Schofield, trading as Total Audio Promo. The SpotCheck name and logo are not covered: see [TRADEMARK.md](TRADEMARK.md).
