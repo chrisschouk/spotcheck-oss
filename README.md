@@ -158,7 +158,7 @@ The compiled `dist` folder is committed so `npx github:` starts in seconds witho
 
 ## Licence
 
-MIT. Copyright Total Audio Promo Ltd.
+MIT. Copyright Chris Schofield, trading as Total Audio Promo.
 
 ## Releasing
 
