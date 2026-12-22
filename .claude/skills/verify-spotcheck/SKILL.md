@@ -1,6 +1,8 @@
 ---
 name: verify-spotcheck
 description: Prove a change to spotcheck-oss works before opening a PR. Runs typecheck, tests, build, the committed dist check, CLI help and exit codes, the MCP stdio handshake and tool list, and the browser extension lint, tests and build. Use after any edit to src, test, dist, extension or server.json, and before saying a change is done.
+metadata:
+  internal: true
 ---
 
 # Verify a spotcheck-oss change
