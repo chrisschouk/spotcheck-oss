@@ -74,6 +74,13 @@ export class SpotifyDataError extends Error {
         this.name = 'SpotifyDataError';
     }
 }
+/** The playlist has no tracks, so there is nothing to score, whatever its follower count. */
+export class EmptyPlaylistError extends Error {
+    constructor() {
+        super(PLAYLIST_EMPTY_MESSAGE);
+        this.name = 'EmptyPlaylistError';
+    }
+}
 /** Local files, episodes and removed tracks carry no meaningful popularity. */
 function trackItems(items) {
     if (!Array.isArray(items))
@@ -147,7 +154,8 @@ export async function fetchArtistFollowers(ids, token) {
  * Fetch the public playlist fields the scorer needs. Throws
  * SpotifyApiError (carrying the upstream status, e.g. 404 for a private/
  * deleted playlist) so a caller can map it to a clear message, and
- * SpotifyDataError when the reply lacks the fields the score needs.
+ * SpotifyDataError when the reply lacks the fields the score needs, and
+ * EmptyPlaylistError when there are no tracks.
  */
 export async function fetchPlaylist(playlistId, token) {
     const fields = 'id,name,description,public,followers(total),tracks(total,items(added_at,is_local,track(type,popularity,artists(id)))),images,owner(id,display_name,external_urls),external_urls';
@@ -155,9 +163,11 @@ export async function fetchPlaylist(playlistId, token) {
     if (!response.ok) {
         throw new SpotifyApiError(response.status, await response.text());
     }
-    const data = await response.json();
+    const data = (await response.json());
     if (!hasScoringData(data))
         throw new SpotifyDataError();
+    if (data.tracks.total === 0)
+        throw new EmptyPlaylistError();
     return toPlaylistFull(data, playlistId);
 }
 function toPlaylistFull(data, playlistId) {
@@ -238,6 +248,8 @@ export async function lookupPlaylistOwnerFromPublicPage(playlistId) {
 }
 /** Wording for a 404 on a playlist that is private or deleted. */
 export const PLAYLIST_NOT_FOUND_MESSAGE = 'Playlist not found. It may be private or deleted.';
+/** Wording for a playlist with no tracks. */
+export const PLAYLIST_EMPTY_MESSAGE = 'This playlist has no tracks in it, so there is nothing to score.';
 /** Wording for a reply that lacks the fields the score is built from. */
 export const PLAYLIST_NO_DATA_MESSAGE = "Spotify didn't send the follower, track or popularity data the score needs, so there is no score for " +
     'this playlist. Some Spotify developer apps, mainly newer ones, no longer receive those fields.';

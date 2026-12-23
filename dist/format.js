@@ -5,6 +5,7 @@ const SKIP_WORDS = {
     duplicate: 'listed more than once',
     spotify_owned: "Spotify's own playlist, which outside tools cannot read",
     not_found: 'not found, it may be private or deleted',
+    empty: 'no tracks in it, so nothing to score',
     no_data: 'Spotify did not send the data the score needs',
     error: 'Spotify did not answer, try again',
 };

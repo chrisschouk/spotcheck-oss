@@ -85,6 +85,14 @@ export class SpotifyDataError extends Error {
   }
 }
 
+/** The playlist has no tracks, so there is nothing to score, whatever its follower count. */
+export class EmptyPlaylistError extends Error {
+  constructor() {
+    super(PLAYLIST_EMPTY_MESSAGE)
+    this.name = 'EmptyPlaylistError'
+  }
+}
+
 export type PlaylistFull = {
   id: string
   name: string | null
@@ -187,7 +195,8 @@ export async function fetchArtistFollowers(ids: string[], token: string): Promis
  * Fetch the public playlist fields the scorer needs. Throws
  * SpotifyApiError (carrying the upstream status, e.g. 404 for a private/
  * deleted playlist) so a caller can map it to a clear message, and
- * SpotifyDataError when the reply lacks the fields the score needs.
+ * SpotifyDataError when the reply lacks the fields the score needs, and
+ * EmptyPlaylistError when there are no tracks.
  */
 export async function fetchPlaylist(
   playlistId: string,
@@ -202,8 +211,9 @@ export async function fetchPlaylist(
   if (!response.ok) {
     throw new SpotifyApiError(response.status, await response.text())
   }
-  const data = await response.json()
+  const data = (await response.json()) as any
   if (!hasScoringData(data)) throw new SpotifyDataError()
+  if (data.tracks.total === 0) throw new EmptyPlaylistError()
   return toPlaylistFull(data, playlistId)
 }
 
@@ -292,6 +302,9 @@ export async function lookupPlaylistOwnerFromPublicPage(
 
 /** Wording for a 404 on a playlist that is private or deleted. */
 export const PLAYLIST_NOT_FOUND_MESSAGE = 'Playlist not found. It may be private or deleted.'
+
+/** Wording for a playlist with no tracks. */
+export const PLAYLIST_EMPTY_MESSAGE = 'This playlist has no tracks in it, so there is nothing to score.'
 
 /** Wording for a reply that lacks the fields the score is built from. */
 export const PLAYLIST_NO_DATA_MESSAGE =

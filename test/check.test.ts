@@ -134,12 +134,18 @@ describe('checkPlaylist', () => {
     await expect(scanWarningPlaylists(EXAMPLE, CREDS)).rejects.toMatchObject({ code: 'no_data' })
   })
 
-  it('still scores an empty playlist and one with only local files', async () => {
-    const localOnly = { total: 1, items: [{ is_local: true, track: { type: 'track' } }] }
-    for (const tracks of [{ total: 0, items: [] }, localOnly]) {
-      installFetch({ playlist: id => json(playlistBody(id, { tracks })) })
-      await expect(checkPlaylist(EXAMPLE, CREDS)).resolves.toMatchObject({ playlist: { tracks: tracks.total } })
-    }
+  it('gives an emptied playlist no score, however many followers it has', async () => {
+    installFetch({ playlist: id => json(playlistBody(id, { followers: { total: 22_000 }, tracks: { total: 0, items: [] } })) })
+    await expect(checkPlaylist(EXAMPLE, CREDS)).rejects.toMatchObject({ code: 'empty' })
+    const scan = await scanWarningPlaylists(EXAMPLE, CREDS)
+    expect(scan.report).toMatchObject({ scanned: 0, rows: [{ kind: 'skipped', why: 'empty' }] })
+    expect(formatScan(scan)).toContain('no tracks in it, so nothing to score')
+  })
+
+  it('still scores a playlist with only local files', async () => {
+    const tracks = { total: 1, items: [{ is_local: true, track: { type: 'track' } }] }
+    installFetch({ playlist: id => json(playlistBody(id, { tracks })) })
+    await expect(checkPlaylist(EXAMPLE, CREDS)).resolves.toMatchObject({ playlist: { tracks: 1 } })
   })
 
   it('does not tell a clean playlist that it shows bot-farm patterns', async () => {

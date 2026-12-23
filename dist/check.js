@@ -5,7 +5,7 @@
  * objects. The command line tool and the MCP server are thin wrappers.
  */
 import { scoreInputFor, scorePlaylist } from './playlist-verdict.js';
-import { extractPlaylistId, fetchArtistFollowers, fetchPlaylist, getClientCredentialsToken, isSpotifyGeneratedPlaylistId, lookupPlaylistOwnerFromPublicPage, PLAYLIST_NO_DATA_MESSAGE, PLAYLIST_NOT_FOUND_MESSAGE, PLAYLIST_UNVERIFIABLE_MESSAGE, SPOTIFY_GENERATED_PLAYLIST_MESSAGE, SpotifyApiError, SpotifyConfigError, SpotifyDataError, } from './spotify.js';
+import { EmptyPlaylistError, extractPlaylistId, fetchArtistFollowers, fetchPlaylist, getClientCredentialsToken, isSpotifyGeneratedPlaylistId, lookupPlaylistOwnerFromPublicPage, PLAYLIST_NO_DATA_MESSAGE, PLAYLIST_NOT_FOUND_MESSAGE, PLAYLIST_UNVERIFIABLE_MESSAGE, SPOTIFY_GENERATED_PLAYLIST_MESSAGE, SpotifyApiError, SpotifyConfigError, SpotifyDataError, } from './spotify.js';
 import { streamFarmSignals } from './stream-farm-signals.js';
 import { buildReport, parseScanInput, reasonFor, } from './warning-scan.js';
 export class CheckError extends Error {
@@ -96,6 +96,8 @@ export async function checkPlaylist(urlOrId, options = {}) {
                 throw new CheckError('unverifiable', PLAYLIST_UNVERIFIABLE_MESSAGE);
             throw new CheckError('not_found', PLAYLIST_NOT_FOUND_MESSAGE);
         }
+        if (error instanceof EmptyPlaylistError)
+            throw new CheckError('empty', error.message);
         if (error instanceof SpotifyDataError)
             throw new CheckError('no_data', error.message);
         throw new CheckError('spotify_unavailable', SPOTIFY_DOWN_MESSAGE);
@@ -132,7 +134,11 @@ async function fetchOne(playlistId, token) {
         return { ok: true, playlist: { ...(await fetchPlaylist(playlistId, token)), id: playlistId } };
     }
     catch (error) {
-        let why = error instanceof SpotifyDataError ? 'no_data' : 'error';
+        let why = 'error';
+        if (error instanceof SpotifyDataError)
+            why = 'no_data';
+        if (error instanceof EmptyPlaylistError)
+            why = 'empty';
         if (error instanceof SpotifyApiError && error.status === 404) {
             const reason = await notFoundReason(playlistId);
             why = reason === 'spotify_owned' ? 'spotify_owned' : 'not_found';

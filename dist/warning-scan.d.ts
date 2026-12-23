@@ -8,7 +8,7 @@
  */
 import type { ScoreFactor, ScoreLevel } from './bot-scorer.js';
 export declare const MAX_SCAN_LINKS = 50;
-export type SkipReason = 'invalid' | 'duplicate' | 'spotify_owned' | 'not_found' | 'no_data' | 'error';
+export type SkipReason = 'invalid' | 'duplicate' | 'spotify_owned' | 'not_found' | 'no_data' | 'empty' | 'error';
 export type ScoredRow = {
     kind: 'scored';
     playlistId: string;

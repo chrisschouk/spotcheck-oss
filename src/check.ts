@@ -9,6 +9,7 @@ import type { JevOptions, JevResult } from './jev.js'
 import type { ScoreFactor, ScoreLevel } from './bot-scorer.js'
 import { scoreInputFor, scorePlaylist, type PlaylistVerdict } from './playlist-verdict.js'
 import {
+  EmptyPlaylistError,
   extractPlaylistId,
   fetchArtistFollowers,
   fetchPlaylist,
@@ -76,7 +77,7 @@ export type ScanReport = {
   overCap: number
 }
 
-export type CheckErrorCode = 'invalid_url' | 'not_found' | 'spotify_owned' | 'unverifiable' | 'no_data' | 'spotify_unavailable'
+export type CheckErrorCode = 'invalid_url' | 'not_found' | 'spotify_owned' | 'unverifiable' | 'no_data' | 'empty' | 'spotify_unavailable'
 
 export class CheckError extends Error {
   code: CheckErrorCode
@@ -166,6 +167,7 @@ export async function checkPlaylist(urlOrId: string, options: CheckOptions = {})
       if (reason === 'unverifiable') throw new CheckError('unverifiable', PLAYLIST_UNVERIFIABLE_MESSAGE)
       throw new CheckError('not_found', PLAYLIST_NOT_FOUND_MESSAGE)
     }
+    if (error instanceof EmptyPlaylistError) throw new CheckError('empty', error.message)
     if (error instanceof SpotifyDataError) throw new CheckError('no_data', error.message)
     throw new CheckError('spotify_unavailable', SPOTIFY_DOWN_MESSAGE)
   }
@@ -204,7 +206,9 @@ async function fetchOne(playlistId: string, token: string): Promise<Fetched> {
   try {
     return { ok: true, playlist: { ...(await fetchPlaylist(playlistId, token)), id: playlistId } }
   } catch (error) {
-    let why: SkipReason = error instanceof SpotifyDataError ? 'no_data' : 'error'
+    let why: SkipReason = 'error'
+    if (error instanceof SpotifyDataError) why = 'no_data'
+    if (error instanceof EmptyPlaylistError) why = 'empty'
     if (error instanceof SpotifyApiError && error.status === 404) {
       const reason = await notFoundReason(playlistId)
       why = reason === 'spotify_owned' ? 'spotify_owned' : 'not_found'
