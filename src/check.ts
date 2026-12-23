@@ -20,6 +20,7 @@ import {
   PLAYLIST_UNVERIFIABLE_MESSAGE,
   SPOTIFY_GENERATED_PLAYLIST_MESSAGE,
   SpotifyApiError,
+  SpotifyConfigError,
   SpotifyDataError,
   type PlaylistFull,
   type SpotifyCredentials,
@@ -154,7 +155,7 @@ export async function checkPlaylist(urlOrId: string, options: CheckOptions = {})
   const playlistId = extractPlaylistId(urlOrId)
   if (!playlistId) throw new CheckError('invalid_url', 'Enter a valid Spotify playlist link.')
 
-  const { access_token: token } = await getClientCredentialsToken(options)
+  const token = await accessToken(options)
   let playlist: PlaylistFull
   try {
     playlist = await fetchPlaylist(playlistId, token)
@@ -166,7 +167,7 @@ export async function checkPlaylist(urlOrId: string, options: CheckOptions = {})
       throw new CheckError('not_found', PLAYLIST_NOT_FOUND_MESSAGE)
     }
     if (error instanceof SpotifyDataError) throw new CheckError('no_data', error.message)
-    throw new CheckError('spotify_unavailable', "Spotify isn't answering right now. Try again in a few minutes.")
+    throw new CheckError('spotify_unavailable', SPOTIFY_DOWN_MESSAGE)
   }
 
   const jevOptions: JevOptions = { apiKey: options.jevApiKey }
@@ -182,6 +183,18 @@ export async function checkPlaylist(urlOrId: string, options: CheckOptions = {})
     historical: verdict.historical,
     jev: verdict.jev,
     streamFarm: signals.get(playlist.id) ?? null,
+  }
+}
+
+const SPOTIFY_DOWN_MESSAGE = "Spotify isn't answering right now. Try again in a few minutes."
+
+/** A token for this run. Bad credentials keep their own error; anything else means Spotify is down. */
+async function accessToken(options: Partial<SpotifyCredentials>): Promise<string> {
+  try {
+    return (await getClientCredentialsToken(options)).access_token
+  } catch (error) {
+    if (error instanceof SpotifyConfigError) throw error
+    throw new CheckError('spotify_unavailable', SPOTIFY_DOWN_MESSAGE)
   }
 }
 
@@ -228,13 +241,13 @@ export async function scanWarningPlaylists(input: string | string[], options: Sc
     throw new CheckError('invalid_url', 'Provide at least one Spotify playlist link.')
   }
 
-  const { access_token: token } = await getClientCredentialsToken(options)
+  const token = await accessToken(options)
   const fetched = await mapWithConcurrency(parsed.ids, FETCH_CONCURRENCY, id => fetchOne(id, token))
   if (fetched.every(f => !f.ok && f.row.why === 'no_data')) {
     throw new CheckError('no_data', PLAYLIST_NO_DATA_MESSAGE)
   }
   if (fetched.every(f => !f.ok && f.row.why === 'error')) {
-    throw new CheckError('spotify_unavailable', "Spotify isn't answering right now. Try again in a few minutes.")
+    throw new CheckError('spotify_unavailable', SPOTIFY_DOWN_MESSAGE)
   }
 
   const jevOptions: JevOptions = { apiKey: options.jevApiKey }

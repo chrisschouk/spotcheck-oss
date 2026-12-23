@@ -7,8 +7,9 @@ export type SpotifyCredentials = {
     spotifyClientSecret: string;
 };
 export declare class SpotifyConfigError extends Error {
-    constructor();
+    constructor(message?: string);
 }
+export declare const REQUEST_TIMEOUT_MS = 10000;
 export declare function getClientCredentialsToken(credentials: Partial<SpotifyCredentials>): Promise<{
     access_token: string;
     token_type: string;

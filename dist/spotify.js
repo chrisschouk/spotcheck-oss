@@ -2,17 +2,45 @@
  * Spotify helpers, using the client-credentials grant. Public playlist data
  * only: no user sign-in and no access to anyone's private library.
  */
+import { LISTENING_MIN_TRACKS_SAMPLED } from './bot-scorer.js';
 export class SpotifyConfigError extends Error {
-    constructor() {
-        super('Spotify credentials missing. Set SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET from a Spotify developer app.');
+    constructor(message = 'Spotify credentials missing. Set SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET from a Spotify developer app.') {
+        super(message);
         this.name = 'SpotifyConfigError';
     }
+}
+export const REQUEST_TIMEOUT_MS = 10_000;
+const RETRY_DELAY_MS = 300;
+/** A longer wait than this is Spotify asking us to stop, so the error is reported instead. */
+const MAX_RETRY_AFTER_MS = 5_000;
+/** How long to wait before the one retry, or null when a retry would not help. */
+function retryDelay(response) {
+    if (response.status >= 500)
+        return RETRY_DELAY_MS;
+    if (response.status !== 429)
+        return null;
+    const wait = Number(response.headers.get('retry-after') ?? 1) * 1000;
+    return wait >= 0 && wait <= MAX_RETRY_AFTER_MS ? wait : null;
+}
+/**
+ * Every request to Spotify goes through here: it gives up after
+ * REQUEST_TIMEOUT_MS, so a stalled reply cannot hang a check, and it retries
+ * once after a server error or a short rate limit.
+ */
+async function spotifyFetch(url, init = {}) {
+    const attempt = () => fetch(url, { ...init, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+    const response = await attempt();
+    const delay = retryDelay(response);
+    if (delay === null)
+        return response;
+    await new Promise(resolve => setTimeout(resolve, delay));
+    return attempt();
 }
 export async function getClientCredentialsToken(credentials) {
     const { spotifyClientId: clientId, spotifyClientSecret: clientSecret } = credentials;
     if (!clientId || !clientSecret)
         throw new SpotifyConfigError();
-    const response = await fetch('https://accounts.spotify.com/api/token', {
+    const response = await spotifyFetch('https://accounts.spotify.com/api/token', {
         method: 'POST',
         headers: {
             'Content-Type': 'application/x-www-form-urlencoded',
@@ -20,6 +48,9 @@ export async function getClientCredentialsToken(credentials) {
         },
         body: 'grant_type=client_credentials',
     });
+    if (response.status === 400 || response.status === 401) {
+        throw new SpotifyConfigError('Spotify rejected these credentials. Check SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET.');
+    }
     if (!response.ok)
         throw new SpotifyApiError(response.status, await response.text());
     return response.json();
@@ -62,17 +93,31 @@ function trackItems(items) {
 function isPlayableTrack(item) {
     return item?.is_local !== true && item?.track?.type === 'track';
 }
-/** True when tracks came back but Spotify left the popularity off every one. */
-function popularityWithheld(items) {
-    if (!Array.isArray(items))
+/** An item that is, or could be, a playable track. One whose shape we no longer recognise counts. */
+function mayBeTrack(item) {
+    if (!item || item.is_local === true || item.track === null)
         return false;
-    const playable = items.filter(isPlayableTrack);
-    return playable.length > 0 && playable.every(item => typeof item?.track?.popularity !== 'number');
+    const type = item.track?.type;
+    return type === 'track' || typeof type !== 'string';
 }
+/**
+ * True when Spotify's reply cannot support the listening signal: the track list
+ * is missing, no track has a popularity, or too few do for a median when the
+ * playlist has enough tracks for one. Scoring it anyway would drop that signal
+ * in silence and read as "no red flags".
+ */
+function listeningDataMissing(tracks) {
+    if (!Array.isArray(tracks.items) || tracks.items.length === 0)
+        return tracks.total > 0;
+    const expected = tracks.items.filter(mayBeTrack).length;
+    const known = trackItems(tracks.items).length;
+    if (expected === 0)
+        return false;
+    return known === 0 || (expected >= LISTENING_MIN_TRACKS_SAMPLED && known < LISTENING_MIN_TRACKS_SAMPLED);
+}
+const isCount = (value) => typeof value === 'number' && value >= 0;
 function hasScoringData(data) {
-    return (typeof data?.followers?.total === 'number' &&
-        typeof data?.tracks?.total === 'number' &&
-        !popularityWithheld(data.tracks.items));
+    return isCount(data?.followers?.total) && isCount(data?.tracks?.total) && !listeningDataMissing(data.tracks);
 }
 const ARTISTS_PER_REQUEST = 50;
 /**
@@ -85,7 +130,7 @@ export async function fetchArtistFollowers(ids, token) {
     const followers = new Map();
     for (let i = 0; i < unique.length; i += ARTISTS_PER_REQUEST) {
         const batch = unique.slice(i, i + ARTISTS_PER_REQUEST);
-        const response = await fetch(`https://api.spotify.com/v1/artists?ids=${batch.join(',')}`, {
+        const response = await spotifyFetch(`https://api.spotify.com/v1/artists?ids=${batch.join(',')}`, {
             headers: { Authorization: `Bearer ${token}` },
         });
         if (!response.ok)
@@ -106,7 +151,7 @@ export async function fetchArtistFollowers(ids, token) {
  */
 export async function fetchPlaylist(playlistId, token) {
     const fields = 'id,name,description,public,followers(total),tracks(total,items(added_at,is_local,track(type,popularity,artists(id)))),images,owner(id,display_name,external_urls),external_urls';
-    const response = await fetch(`https://api.spotify.com/v1/playlists/${playlistId}?fields=${fields}`, { headers: { Authorization: `Bearer ${token}` } });
+    const response = await spotifyFetch(`https://api.spotify.com/v1/playlists/${playlistId}?fields=${fields}`, { headers: { Authorization: `Bearer ${token}` } });
     if (!response.ok) {
         throw new SpotifyApiError(response.status, await response.text());
     }
@@ -170,7 +215,7 @@ export function isSpotifyGeneratedPlaylistId(playlistId) {
  */
 export async function lookupPlaylistOwnerFromPublicPage(playlistId) {
     try {
-        const response = await fetch(`https://open.spotify.com/playlist/${playlistId}`, {
+        const response = await spotifyFetch(`https://open.spotify.com/playlist/${playlistId}`, {
             headers: {
                 'User-Agent': 'spotcheck-oss (+https://github.com/chrisschouk/spotcheck-oss)',
             },

@@ -6,3 +6,4 @@ extension/dist
 
 # mcp-publisher login tokens
 .mcpregistry_*_token
+*.eval.json
