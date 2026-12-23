@@ -3,7 +3,7 @@
   "name": "io.github.chrisschouk/spotcheck",
   "title": "SpotCheck",
   "description": "Score Spotify playlists for bot-farm patterns and triage an artificial streaming warning.",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "repository": {
     "url": "https://github.com/chrisschouk/spotcheck-oss",
     "source": "github"
@@ -22,7 +22,7 @@
     {
       "registryType": "npm",
       "identifier": "@totalaudiopromo/spotcheck",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "transport": {
         "type": "stdio"
       },
