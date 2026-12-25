@@ -43,6 +43,8 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "smoke": "node scripts/smoke-package.mjs",
+    "eval": "node scripts/eval.mjs",
     "prepublishOnly": "npm run build && npm test"
   },
   "dependencies": {

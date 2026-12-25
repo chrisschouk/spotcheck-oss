@@ -181,7 +181,7 @@ Install it from npm:
 npm install @totalaudiopromo/spotcheck
 ```
 
-Bad links, missing playlists and Spotify-owned playlists throw a `CheckError` with a `code` (`invalid_url`, `not_found`, `spotify_owned`, `unverifiable`, `no_data`, `spotify_unavailable`). Missing credentials throw a `SpotifyConfigError`.
+Bad links, missing playlists and Spotify-owned playlists throw a `CheckError` with a `code` (`invalid_url`, `not_found`, `spotify_owned`, `unverifiable`, `no_data`, `empty`, `spotify_unavailable`). Missing credentials throw a `SpotifyConfigError`.
 
 ### Browser extension
 

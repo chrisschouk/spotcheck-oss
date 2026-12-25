@@ -46,7 +46,7 @@ export type ScanReport = {
     /** Valid, distinct links past the 50 playlist cap that were left out. */
     overCap: number;
 };
-export type CheckErrorCode = 'invalid_url' | 'not_found' | 'spotify_owned' | 'unverifiable' | 'no_data' | 'spotify_unavailable';
+export type CheckErrorCode = 'invalid_url' | 'not_found' | 'spotify_owned' | 'unverifiable' | 'no_data' | 'empty' | 'spotify_unavailable';
 export declare class CheckError extends Error {
     code: CheckErrorCode;
     constructor(code: CheckErrorCode, message: string);

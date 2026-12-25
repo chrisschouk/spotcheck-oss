@@ -3,15 +3,44 @@
  * only: no user sign-in and no access to anyone's private library.
  */
 
+import { LISTENING_MIN_TRACKS_SAMPLED } from './bot-scorer.js'
+
 export type SpotifyCredentials = { spotifyClientId: string; spotifyClientSecret: string }
 
 export class SpotifyConfigError extends Error {
-  constructor() {
-    super(
-      'Spotify credentials missing. Set SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET from a Spotify developer app.',
-    )
+  constructor(
+    message = 'Spotify credentials missing. Set SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET from a Spotify developer app.',
+  ) {
+    super(message)
     this.name = 'SpotifyConfigError'
   }
+}
+
+export const REQUEST_TIMEOUT_MS = 10_000
+const RETRY_DELAY_MS = 300
+/** A longer wait than this is Spotify asking us to stop, so the error is reported instead. */
+const MAX_RETRY_AFTER_MS = 5_000
+
+/** How long to wait before the one retry, or null when a retry would not help. */
+function retryDelay(response: Response): number | null {
+  if (response.status >= 500) return RETRY_DELAY_MS
+  if (response.status !== 429) return null
+  const wait = Number(response.headers.get('retry-after') ?? 1) * 1000
+  return wait >= 0 && wait <= MAX_RETRY_AFTER_MS ? wait : null
+}
+
+/**
+ * Every request to Spotify goes through here: it gives up after
+ * REQUEST_TIMEOUT_MS, so a stalled reply cannot hang a check, and it retries
+ * once after a server error or a short rate limit.
+ */
+async function spotifyFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  const attempt = () => fetch(url, { ...init, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) })
+  const response = await attempt()
+  const delay = retryDelay(response)
+  if (delay === null) return response
+  await new Promise(resolve => setTimeout(resolve, delay))
+  return attempt()
 }
 
 export async function getClientCredentialsToken(
@@ -20,7 +49,7 @@ export async function getClientCredentialsToken(
   const { spotifyClientId: clientId, spotifyClientSecret: clientSecret } = credentials
   if (!clientId || !clientSecret) throw new SpotifyConfigError()
 
-  const response = await fetch('https://accounts.spotify.com/api/token', {
+  const response = await spotifyFetch('https://accounts.spotify.com/api/token', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
@@ -28,6 +57,9 @@ export async function getClientCredentialsToken(
     },
     body: 'grant_type=client_credentials',
   })
+  if (response.status === 400 || response.status === 401) {
+    throw new SpotifyConfigError('Spotify rejected these credentials. Check SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET.')
+  }
   if (!response.ok) throw new SpotifyApiError(response.status, await response.text())
   return response.json() as Promise<{ access_token: string; token_type: string; expires_in: number }>
 }
@@ -50,6 +82,14 @@ export class SpotifyDataError extends Error {
   constructor() {
     super(PLAYLIST_NO_DATA_MESSAGE)
     this.name = 'SpotifyDataError'
+  }
+}
+
+/** The playlist has no tracks, so there is nothing to score, whatever its follower count. */
+export class EmptyPlaylistError extends Error {
+  constructor() {
+    super(PLAYLIST_EMPTY_MESSAGE)
+    this.name = 'EmptyPlaylistError'
   }
 }
 
@@ -100,19 +140,31 @@ function isPlayableTrack(item: PlaylistItem | null): boolean {
   return item?.is_local !== true && item?.track?.type === 'track'
 }
 
-/** True when tracks came back but Spotify left the popularity off every one. */
-function popularityWithheld(items: unknown): boolean {
-  if (!Array.isArray(items)) return false
-  const playable = (items as Array<PlaylistItem | null>).filter(isPlayableTrack)
-  return playable.length > 0 && playable.every(item => typeof item?.track?.popularity !== 'number')
+/** An item that is, or could be, a playable track. One whose shape we no longer recognise counts. */
+function mayBeTrack(item: PlaylistItem | null): boolean {
+  if (!item || item.is_local === true || item.track === null) return false
+  const type = item.track?.type
+  return type === 'track' || typeof type !== 'string'
 }
 
+/**
+ * True when Spotify's reply cannot support the listening signal: the track list
+ * is missing, no track has a popularity, or too few do for a median when the
+ * playlist has enough tracks for one. Scoring it anyway would drop that signal
+ * in silence and read as "no red flags".
+ */
+function listeningDataMissing(tracks: { total: number; items?: unknown }): boolean {
+  if (!Array.isArray(tracks.items) || tracks.items.length === 0) return tracks.total > 0
+  const expected = (tracks.items as Array<PlaylistItem | null>).filter(mayBeTrack).length
+  const known = trackItems(tracks.items).length
+  if (expected === 0) return false
+  return known === 0 || (expected >= LISTENING_MIN_TRACKS_SAMPLED && known < LISTENING_MIN_TRACKS_SAMPLED)
+}
+
+const isCount = (value: unknown): value is number => typeof value === 'number' && value >= 0
+
 function hasScoringData(data: any): boolean {
-  return (
-    typeof data?.followers?.total === 'number' &&
-    typeof data?.tracks?.total === 'number' &&
-    !popularityWithheld(data.tracks.items)
-  )
+  return isCount(data?.followers?.total) && isCount(data?.tracks?.total) && !listeningDataMissing(data.tracks)
 }
 
 const ARTISTS_PER_REQUEST = 50
@@ -127,7 +179,7 @@ export async function fetchArtistFollowers(ids: string[], token: string): Promis
   const followers = new Map<string, number>()
   for (let i = 0; i < unique.length; i += ARTISTS_PER_REQUEST) {
     const batch = unique.slice(i, i + ARTISTS_PER_REQUEST)
-    const response = await fetch(`https://api.spotify.com/v1/artists?ids=${batch.join(',')}`, {
+    const response = await spotifyFetch(`https://api.spotify.com/v1/artists?ids=${batch.join(',')}`, {
       headers: { Authorization: `Bearer ${token}` },
     })
     if (!response.ok) continue
@@ -143,7 +195,8 @@ export async function fetchArtistFollowers(ids: string[], token: string): Promis
  * Fetch the public playlist fields the scorer needs. Throws
  * SpotifyApiError (carrying the upstream status, e.g. 404 for a private/
  * deleted playlist) so a caller can map it to a clear message, and
- * SpotifyDataError when the reply lacks the fields the score needs.
+ * SpotifyDataError when the reply lacks the fields the score needs, and
+ * EmptyPlaylistError when there are no tracks.
  */
 export async function fetchPlaylist(
   playlistId: string,
@@ -151,15 +204,16 @@ export async function fetchPlaylist(
 ): Promise<PlaylistFull> {
   const fields =
     'id,name,description,public,followers(total),tracks(total,items(added_at,is_local,track(type,popularity,artists(id)))),images,owner(id,display_name,external_urls),external_urls'
-  const response = await fetch(
+  const response = await spotifyFetch(
     `https://api.spotify.com/v1/playlists/${playlistId}?fields=${fields}`,
     { headers: { Authorization: `Bearer ${token}` } },
   )
   if (!response.ok) {
     throw new SpotifyApiError(response.status, await response.text())
   }
-  const data = await response.json()
+  const data = (await response.json()) as any
   if (!hasScoringData(data)) throw new SpotifyDataError()
+  if (data.tracks.total === 0) throw new EmptyPlaylistError()
   return toPlaylistFull(data, playlistId)
 }
 
@@ -228,7 +282,7 @@ export async function lookupPlaylistOwnerFromPublicPage(
   playlistId: string,
 ): Promise<PlaylistOwnerLookup> {
   try {
-    const response = await fetch(`https://open.spotify.com/playlist/${playlistId}`, {
+    const response = await spotifyFetch(`https://open.spotify.com/playlist/${playlistId}`, {
       headers: {
         'User-Agent': 'spotcheck-oss (+https://github.com/chrisschouk/spotcheck-oss)',
       },
@@ -248,6 +302,9 @@ export async function lookupPlaylistOwnerFromPublicPage(
 
 /** Wording for a 404 on a playlist that is private or deleted. */
 export const PLAYLIST_NOT_FOUND_MESSAGE = 'Playlist not found. It may be private or deleted.'
+
+/** Wording for a playlist with no tracks. */
+export const PLAYLIST_EMPTY_MESSAGE = 'This playlist has no tracks in it, so there is nothing to score.'
 
 /** Wording for a reply that lacks the fields the score is built from. */
 export const PLAYLIST_NO_DATA_MESSAGE =
