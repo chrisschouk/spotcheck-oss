@@ -118,7 +118,15 @@ export type TrackItem = { popularity: number; artistId: string | null; addedAt: 
 type PlaylistItem = {
   is_local?: unknown
   added_at?: unknown
-  track?: { type?: unknown; popularity?: unknown; artists?: Array<{ id?: unknown }> } | null
+  track?: {
+    id?: unknown
+    type?: unknown
+    popularity?: unknown
+    /** Present when Spotify plays a newer copy in place of the track the curator added. */
+    linked_from?: unknown
+    is_playable?: unknown
+    artists?: Array<{ id?: unknown }>
+  } | null
 }
 
 /** Local files, episodes and removed tracks carry no meaningful popularity. */
@@ -191,6 +199,60 @@ export async function fetchArtistFollowers(ids: string[], token: string): Promis
   return followers
 }
 
+/** Spotify only says which tracks were replaced or withdrawn when a request names a country. */
+const MARKET = 'GB'
+const TRACKS_PER_REQUEST = 50
+
+/**
+ * Popularity for a set of track ids, 50 per request (Spotify's limit). A track
+ * Spotify does not answer for is absent from the map. Never throws.
+ */
+async function fetchTrackPopularity(ids: string[], token: string): Promise<Map<string, number>> {
+  const unique = [...new Set(ids)]
+  const popularity = new Map<string, number>()
+  for (let i = 0; i < unique.length; i += TRACKS_PER_REQUEST) {
+    const batch = unique.slice(i, i + TRACKS_PER_REQUEST)
+    try {
+      const response = await spotifyFetch(`https://api.spotify.com/v1/tracks?ids=${batch.join(',')}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!response.ok) continue
+      const data = (await response.json()) as { tracks?: Array<{ id?: string; popularity?: unknown } | null> }
+      for (const track of data.tracks ?? []) {
+        if (track?.id && typeof track.popularity === 'number') popularity.set(track.id, track.popularity)
+      }
+    } catch {
+      // These tracks stay unknown, which is safer than reading them as unplayed.
+    }
+  }
+  return popularity
+}
+
+/** The id of the newer copy, when this track reads as unplayed only because Spotify replaced it. */
+function replacementId(item: PlaylistItem | null): string | null {
+  const track = item?.track
+  return track?.popularity === 0 && track.linked_from && typeof track.id === 'string' ? track.id : null
+}
+
+/**
+ * When a label re-releases a track, Spotify plays the newer copy but reports
+ * the popularity of the old one, which is 0. A withdrawn track reads 0 too.
+ * Neither says anything about listeners, and enough of them made genuine
+ * playlists look as if nobody played them. So a replaced track takes the newer
+ * copy's popularity, and a zero that cannot be checked becomes unknown.
+ */
+async function withCurrentPopularity(items: unknown, token: string): Promise<unknown> {
+  if (!Array.isArray(items)) return items
+  const list = items as Array<PlaylistItem | null>
+  const current = await fetchTrackPopularity(list.flatMap(item => replacementId(item) ?? []), token)
+  return list.map(item => {
+    const newer = replacementId(item)
+    if (newer) return { ...item, track: { ...item?.track, popularity: current.get(newer) } }
+    const withdrawn = item?.track?.popularity === 0 && item.track.is_playable === false
+    return withdrawn ? { ...item, track: { ...item.track, popularity: undefined } } : item
+  })
+}
+
 /**
  * Fetch the public playlist fields the scorer needs. Throws
  * SpotifyApiError (carrying the upstream status, e.g. 404 for a private/
@@ -203,15 +265,16 @@ export async function fetchPlaylist(
   token: string,
 ): Promise<PlaylistFull> {
   const fields =
-    'id,name,description,public,followers(total),tracks(total,items(added_at,is_local,track(type,popularity,artists(id)))),images,owner(id,display_name,external_urls),external_urls'
+    'id,name,description,public,followers(total),tracks(total,items(added_at,is_local,track(id,type,popularity,is_playable,linked_from(id),artists(id)))),images,owner(id,display_name,external_urls),external_urls'
   const response = await spotifyFetch(
-    `https://api.spotify.com/v1/playlists/${playlistId}?fields=${fields}`,
+    `https://api.spotify.com/v1/playlists/${playlistId}?market=${MARKET}&fields=${fields}`,
     { headers: { Authorization: `Bearer ${token}` } },
   )
   if (!response.ok) {
     throw new SpotifyApiError(response.status, await response.text())
   }
   const data = (await response.json()) as any
+  if (data?.tracks) data.tracks.items = await withCurrentPopularity(data.tracks.items, token)
   if (!hasScoringData(data)) throw new SpotifyDataError()
   if (data.tracks.total === 0) throw new EmptyPlaylistError()
   return toPlaylistFull(data, playlistId)

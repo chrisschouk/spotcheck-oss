@@ -237,6 +237,8 @@ Each signal that fires adds points. The total is capped at 100. 50 or more is hi
 
 Track popularity is Spotify's own 0 to 100 measure of recent plays. A playlist with a real following lifts the plays of what it carries, so a large playlist whose typical track sits near zero has followers who do not listen. A median popularity of 20 or more is direct evidence of an engaged audience, so it overrides the ratio and generic name signals, which only guess from a playlist's shape.
 
+Spotify reports 0 for a track it has replaced with a newer release, or withdrawn, however often people play it. SpotCheck reads the newer copy's popularity instead, and leaves out any zero it cannot check. If that leaves too few tracks to judge, there is no score.
+
 **Stream-farm signals** are measured and reported next to a warning scan and a check: how many tracks are played far beyond what their artist's following explains, and how many were added in the last 30 days. They do not change the score yet. They are there to be calibrated against playlists from real warnings.
 
 The thresholds are constants in `src/bot-scorer.ts`, and the tests in `test` pin them against a labelled corpus. The corpus is constructed, not observed, so it checks that the scorer does what it was designed to do. It says nothing about accuracy on real playlists.

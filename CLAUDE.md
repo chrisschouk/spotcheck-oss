@@ -3,7 +3,7 @@
 Public MIT package `@totalaudiopromo/spotcheck` (TypeScript, ESM, Node >=22, npm): scores a Spotify playlist for bot-farm patterns from public data. One scorer, three surfaces: library (`src/index.ts`), CLI (`spotcheck`, `src/cli.ts`) and local stdio MCP server (`spotcheck mcp`, `src/mcp.ts`). This repo is public: keep private business context out of commits, issues and this file.
 
 ## Commands
-- `npm ci`, then `npm run typecheck`, `npm test` (vitest, 201 tests, about 2 seconds), `npm run build` (tsc to `dist/`), `npm run smoke` (packs, installs and runs the tarball).
+- `npm ci`, then `npm run typecheck`, `npm test` (vitest, 208 tests, about 2 seconds), `npm run build` (tsc to `dist/`), `npm run smoke` (packs, installs and runs the tarball).
 - `npm run eval -- <file.json>` counts misses and false alarms on playlists you labelled yourself. Offline, prints no names. Never commit the file: `*.eval.json` is ignored.
 - Extension: `cd extension && npm ci && npm run lint && npm test && npm run build` (store zip in `extension/dist/`).
 - CI (`.github/workflows/ci.yml`) runs typecheck, tests, build, smoke and the extension steps, then `git diff --exit-code -- dist`.
