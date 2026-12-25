@@ -104,11 +104,6 @@ body {
   gap: 10px;
 }
 
-.logo svg,
-.logo img {
-  filter: drop-shadow(0 0 8px var(--spotify-green-glow));
-}
-
 .logo-text {
   font-weight: 700;
   font-size: 17px;
@@ -1570,18 +1565,6 @@ textarea:focus-visible {
 ::selection {
   background: var(--spotify-green);
   color: #000;
-}
-
-/* Spotify logo animation on hover */
-.logo:hover svg,
-.logo:hover img {
-  animation: logoGlow 0.5s ease-out;
-}
-
-@keyframes logoGlow {
-  0% { filter: drop-shadow(0 0 8px var(--spotify-green-glow)); }
-  50% { filter: drop-shadow(0 0 16px var(--spotify-green-glow)) brightness(1.2); }
-  100% { filter: drop-shadow(0 0 8px var(--spotify-green-glow)); }
 }
 
 /* Success animation for checked playlists */
