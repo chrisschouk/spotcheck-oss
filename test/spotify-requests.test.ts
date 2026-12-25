@@ -3,6 +3,7 @@
  * used to. The rule under test: a playlist nobody could read never gets a score.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { LOW_LISTENING_LABEL } from '../src/bot-scorer.js'
 import { checkPlaylist, scanWarningPlaylists } from '../src/check.js'
 
 const CREDS = { spotifyClientId: 'id', spotifyClientSecret: 'secret' }
@@ -72,6 +73,62 @@ describe('a reply without enough data gets no score', () => {
   ])('but %s still scores', async (_, tracks) => {
     stub([() => json(body(tracks))])
     await expect(checkPlaylist(ID, CREDS)).resolves.toMatchObject({ level: 'low' })
+  })
+})
+
+describe('replaced and withdrawn tracks', () => {
+  const replaced = (i: number) => ({
+    is_local: false,
+    track: { id: `new${i}`, type: 'track', popularity: 0, is_playable: true, linked_from: { id: `old${i}` }, artists: [] },
+  })
+  const withdrawn = () => ({ is_local: false, track: { id: 'gone', type: 'track', popularity: 0, is_playable: false, artists: [] } })
+  const unplayed = () => ({ is_local: false, track: { id: 'x', type: 'track', popularity: 0, is_playable: true, artists: [] } })
+
+  /** `newer` answers for the newer copies of replaced tracks. */
+  function stubTracks(items: unknown[], newer: (ids: string[]) => Response = ids => json({ tracks: ids.map(id => ({ id, popularity: 45 })) })) {
+    const urls: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (input: string) => {
+      urls.push(input)
+      if (input.startsWith('https://accounts')) return token()
+      if (input.includes('/v1/artists')) return json({ artists: [] })
+      if (input.includes('/v1/tracks?')) return newer(new URL(input).searchParams.get('ids')!.split(','))
+      return json(body({ total: items.length, items }))
+    }))
+    return { lookups: () => urls.filter(u => u.includes('/v1/tracks?')), playlist: () => urls.find(u => u.includes('/v1/playlists/'))! }
+  }
+  const labels = async () => (await checkPlaylist(ID, CREDS)).factors.map(f => f.label)
+
+  it('reads the newer copy, so a genuine playlist of re-released tracks is not flagged', async () => {
+    const calls = stubTracks(many(80, replaced))
+    expect(await labels()).not.toContain(LOW_LISTENING_LABEL)
+    expect(calls.lookups()).toHaveLength(2)
+    expect(calls.playlist()).toContain('market=GB')
+    expect(calls.playlist()).toContain('linked_from(id)')
+  })
+
+  it('still flags a playlist whose newer copies are not played either', async () => {
+    stubTracks(many(40, replaced), ids => json({ tracks: ids.map(id => ({ id, popularity: 0 })) }))
+    expect(await labels()).toContain(LOW_LISTENING_LABEL)
+  })
+
+  it('still flags a playlist of playable tracks nobody plays, with no extra request', async () => {
+    const calls = stubTracks(many(40, unplayed))
+    expect(await labels()).toContain(LOW_LISTENING_LABEL)
+    expect(calls.lookups()).toHaveLength(0)
+  })
+
+  it('leaves withdrawn tracks out of the listening signal', async () => {
+    stubTracks([...many(60, withdrawn), ...many(30, () => track(40))])
+    expect(await labels()).not.toContain(LOW_LISTENING_LABEL)
+  })
+
+  it.each([
+    ['is refused', () => json({}, 403)],
+    ['fails', () => { throw new Error('down') }],
+    ['comes back empty', () => json({ tracks: [null] })],
+  ])('gives no score, not a false alarm, when the lookup %s', async (_, newer) => {
+    stubTracks(many(40, replaced), newer)
+    await expect(checkPlaylist(ID, CREDS)).rejects.toMatchObject({ code: 'no_data' })
   })
 })
 
